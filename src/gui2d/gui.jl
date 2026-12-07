@@ -184,7 +184,7 @@ function settle!(expt)
     state = expt.state[]
     g = state[:gui][]
     shot = SCREENSHOT[]
-    while (task = state[:fit_task][]; !isnothing(task) && !istaskdone(task))
+    while (task=state[:fit_task][]; !isnothing(task) && !istaskdone(task))
         wait(task)
     end
     g[:basecontour][] *= g[:contourscale][]^shot.contour

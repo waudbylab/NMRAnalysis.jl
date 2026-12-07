@@ -22,8 +22,8 @@ using Statistics
 
 import ..NMRAnalysis  # the module itself, for pkgversion(NMRAnalysis)
 # shared output rules - see src/output.jl and docs/src/advanced/conventions.md
-using ..NMRAnalysis: csvcolumn, csvvalue, safename, sanitizelabel, backupfolder, writetable,
-                     shortpath
+using ..NMRAnalysis: askchoice, csvcolumn, csvvalue, safename, sanitizelabel, backupfolder,
+                     writetable, shortpath
 # the call that produced an analysis - see src/calls.jl
 using ..NMRAnalysis: AnalysisCall, analysiscall, writereproduce, RECORD
 using ..NMRAnalysis: windowname, outputfolder, capturewindow

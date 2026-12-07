@@ -12,8 +12,10 @@ ENV["GKSwstype"] = "100" # https://github.com/jheinen/GR.jl/issues/278
 # run in modules of their own, and reach these helpers as Main.<name>.
 
 "Save a figure as a PNG beside the page."
-savepng(file, fig) = NMRAnalysis.GLMakie.save(file, fig; backend=NMRAnalysis.GLMakie,
-                                              px_per_unit=1)
+function savepng(file, fig)
+    return NMRAnalysis.GLMakie.save(file, fig; backend=NMRAnalysis.GLMakie,
+                                    px_per_unit=1)
+end
 
 """
 The first `n` rows of an analysis's results, as a table: `results(expt)` for a 2D analysis,

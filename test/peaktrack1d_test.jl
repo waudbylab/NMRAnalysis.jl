@@ -261,6 +261,20 @@ end
                             refit=(fid, p1; kw...) -> nothing)
     @test all(abs(wrap180(p[1])) < 5 for p in fixed)
     @test how == [:auto, :auto, :auto, :neighbours, :neighbours]
+
+    # phases that were chosen, not found, are left alone even when they are outliers: here
+    # an inverted first spectrum from `phase=:pdata`
+    phases = Any[(-47.0, 0.0), (161.0, 0.0), (165.0, 0.0), (160.0, 0.0), (162.0, 0.0)]
+    fixed, how = fixphases!(phases, fill(:pdata, 5), fill(nothing, 5); keep=1:5,
+                            refit=(fid, p1; kw...) -> nothing)
+    @test fixed[1] == (-47.0, 0.0)
+    @test how == fill(:pdata, 5)
+    # a kept outlier is still not borrowed from by an experiment that failed
+    phases = Any[(-47.0, 0.0), (161.0, 0.0), (165.0, 0.0), (160.0, 0.0), nothing]
+    fixed, how = fixphases!(phases, [:pdata, :pdata, :pdata, :pdata, :failed],
+                            fill(nothing, 5); keep=1:4, refit=(fid, p1; kw...) -> nothing)
+    @test fixed[1][1] == -47.0
+    @test fixed[5][1] ≈ 160 atol = 1e-9
 end
 
 # ---- the brush ------------------------------------------------------------------

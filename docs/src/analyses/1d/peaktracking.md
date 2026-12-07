@@ -23,7 +23,8 @@ processed in TopSpin instead.
 |---|---|
 | `coordinates` | What distinguishes the spectra, such as `"pH" => [...]`, for the plots and tables |
 | `process` | `false` to use the processed spectra |
-| `phase` | `:auto` (default), `:pdata`, a vector of `(p0, p1)` in degrees, or a saved `processing.csv` |
+| `phase` | `:auto` (default), `:pdata`, a vector of `(p0, p1)` in degrees, or a saved `processing.csv`. Phases other than `:auto` are used exactly as given |
+| `prompt` | Ask before replacing an automatic phase that looks wrong (default: only in an interactive session) |
 | `reference` | The name of the reference peak, or a ¹H analysis to reference other nuclei to DSS |
 | `peaklist` | Picks to start from: a saved `peaklist.csv`, or an earlier analysis |
 

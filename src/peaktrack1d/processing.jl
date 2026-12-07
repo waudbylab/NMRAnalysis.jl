@@ -1,7 +1,7 @@
 # Time-domain data, and how they become the spectra shown.
 
 """
-    Processing(fids; lb=1.0, zerofill=2, solvent=:auto, phase=:auto)
+    Processing(fids; lb=1.0, zerofill=2, solvent=:auto, phase=:auto, prompt=false)
 
 Time-domain data and how they become the spectra shown: one FID per experiment (1D or
 pseudo-2D), exponential line broadening `lb` (Hz, adjustable afterwards), zero-filling,
@@ -15,12 +15,15 @@ experiment (degrees, TopSpin's convention) with where it came from:
   failed too, or where the zero-order phase was far from the rest of the series (see
   [`fixphases!`](@ref))
 - `:none`: no phase could be found for any experiment in the series
-- `:pdata`: PHC0 and PHC1 from the experiment's processed data
+- `:pdata`: PHC0 and PHC1 from the experiment's processed data, which are used as they
+  are and never repaired
 - `:given`: passed in, or read from a `processing.csv`
 
 `phase` is `:auto`, `:pdata`, a vector of `(p0, p1)` pairs, or the path of a
 `processing.csv` written by an earlier analysis. Phases are found once; changing the line
 broadening reprocesses with them, since an exponential window does not change the phase.
+With `prompt=true`, automatic phases that look wrong are put to the user, one by one, before
+anything is changed.
 """
 struct Processing
     fids::Vector{NMRData}
@@ -32,10 +35,10 @@ struct Processing
 end
 
 function Processing(fids::AbstractVector{<:NMRData}; lb=1.0, zerofill=2, solvent=:auto,
-                    phase=:auto)
+                    phase=:auto, prompt::Bool=false)
     fids = collect(NMRData, fids)
     phases, phasing = initialphases(fids, phase; window=ExponentialWindow(lb), zerofill,
-                                    solvent)
+                                    solvent, prompt)
     return Processing(fids, phases, phasing, zerofill, solvent, Observable(Float64(lb)))
 end
 
@@ -56,13 +59,13 @@ function initialphases(fids, path::AbstractString; kw...)
     return initialphases(fids, readphases(path); kw...)
 end
 
-function autophases(fids; kw...)
+function autophases(fids; prompt=false, kw...)
     phases = map(enumerate(fids)) do (k, fid)
         @info "Autophasing experiment $k of $(length(fids))"
         return autophase1(fid; kw...)
     end
     phasing = [isnothing(p) ? :failed : :auto for p in phases]
-    return fixphases!(phases, phasing, fids; kw...)
+    return fixphases!(phases, phasing, fids; prompt, kw...)
 end
 
 """
@@ -77,10 +80,11 @@ end
 
 """
 PHC0 and PHC1 from each experiment's `pdata/1/procs`, falling back to automatic phasing
-where there is none. They are checked like automatic phases, since a stored phase is no more
-reliable than the processing that left it there.
+where there is none. Stored phases are what the user asked for and are never repaired, even
+where one is far from the rest of the series, as for a spectrum that is genuinely inverted;
+only the experiments phased automatically in their place are checked.
 """
-function pdataphases(fids; kw...)
+function pdataphases(fids; prompt=false, kw...)
     phases = Union{Nothing,NTuple{2,Float64}}[]
     phasing = Symbol[]
     for (k, fid) in enumerate(fids)
@@ -97,7 +101,8 @@ function pdataphases(fids; kw...)
             push!(phasing, isnothing(ph) ? :failed : :auto)
         end
     end
-    return fixphases!(phases, phasing, fids; kw...)
+    keep = findall(==(:pdata), phasing)
+    return fixphases!(phases, phasing, fids; keep, prompt, kw...)
 end
 
 "Smallest departure (degrees) from the series median that marks a first-order phase as wrong."
@@ -107,7 +112,8 @@ const P1TOLERANCE = 15.0
 const P0TOLERANCE = 45.0
 
 """
-    fixphases!(phases, phasing, fids; window, zerofill, solvent) -> (phases, phasing)
+    fixphases!(phases, phasing, fids; window, zerofill, solvent, keep=Int[], prompt=false)
+        -> (phases, phasing)
 
 Repair the phases of a series where automatic phasing failed (`nothing`) or went astray,
 using the rest of the series.
@@ -130,15 +136,20 @@ Automatic phasing fails outright when a spectrum has no line strong enough to ph
 which happens to a single line broadened by exchange near a pKa or a binding midpoint. Its
 zero-order phase is then fitted the same way at a lower signal-to-noise threshold, and
 failing that taken from the neighbouring experiments in the series.
+
+The experiments in `keep` have phases that were chosen and not found, so they are never
+changed, though they still count towards the series median and centre. With `prompt=true`,
+each outlying zero-order phase is put to the user to keep or replace, since a spectrum that
+is genuinely inverted looks just like one phased the wrong way round.
 """
-function fixphases!(phases, phasing, fids; refit=refitzero, kw...)
+function fixphases!(phases, phasing, fids; refit=refitzero, keep=Int[], prompt=false, kw...)
     ok = findall(!isnothing, phases)
     if isempty(ok)
         @warn "No experiment could be phased automatically; pass phase= to set the phases"
         return fill((0.0, 0.0), length(phases)), fill(:none, length(phases))
     end
     med, outliers = p1outliers([phases[k][2] for k in ok])
-    for k in ok[outliers]
+    for k in setdiff(ok[outliers], keep)
         p1 = phases[k][2]
         p0 = refit(fids[k], med; kw...)
         if isnothing(p0)
@@ -165,11 +176,18 @@ function fixphases!(phases, phasing, fids; refit=refitzero, kw...)
     fitted = findall(!isnothing, phases)
     centre, outliers = p0outliers([phases[k][1] for k in fitted])
     good = setdiff(fitted, fitted[outliers])
-    for k in fitted[outliers]
+    for k in setdiff(fitted[outliers], keep)
         p0 = neighbourphase(phases, good, k)
-        @warn "The zero-order phase of experiment $k, $(round(phases[k][1]; digits=1))°, is " *
-              "far from the rest of the series, around $(round(centre; digits=1))°, so it " *
-              "takes the zero-order phase of its neighbours, $(round(p0; digits=1))°"
+        found = round(phases[k][1]; digits=1)
+        far = "The zero-order phase of experiment $k, $(found)°, is far from the rest of " *
+              "the series, around $(round(centre; digits=1))°"
+        if askchoice("$far. If this spectrum is inverted, keep its phase.",
+                     ["Use its neighbours' zero-order phase, $(round(p0; digits=1))°",
+                      "Keep its own zero-order phase, $(found)°"]; prompt) == 2
+            continue
+        end
+        prompt || @warn "$far, so it takes the zero-order phase of its neighbours, " *
+                        "$(round(p0; digits=1))°. Pass phase= to choose them yourself"
         phases[k] = (p0, med)
         phasing[k] = :neighbours
     end

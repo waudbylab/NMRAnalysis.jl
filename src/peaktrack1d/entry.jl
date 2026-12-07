@@ -2,9 +2,9 @@
 
 """
     peaktrack1d(expts; process=true, lb=1.0, zerofill=2, solvent=:auto, phase=:auto,
-                labels=String[], reference="reference", refshift=0.0, coordinates=nothing,
-                peaklist=nothing, radius=8, snr=5, gain=2, colormap=nothing,
-                size=(1200, 850)) -> PeakTracker
+                prompt=isinteractive(), labels=String[], reference="reference",
+                refshift=0.0, coordinates=nothing, peaklist=nothing, radius=8, snr=5,
+                gain=2, colormap=nothing, size=(1200, 850)) -> PeakTracker
     peaktrack1d(spectra; kwargs...)
     peaktrack1d(fids; lb=1.0, zerofill=2, solvent=:auto, phase=:auto, kwargs...)
     peaktrack1d(previous::PeakTracker; kwargs...)
@@ -36,7 +36,11 @@ plot, and **Load** restores the picks saved there.
   take PHC0 and PHC1 from its processed data, a vector of `(p0, p1)` pairs in degrees, or
   the path of a `processing.csv` saved earlier. In a series of three or more, a first-order
   phase far from the series median is set to the median and the zero-order phase fitted
-  again, and a zero-order phase far from the rest of the series takes its neighbours'.
+  again, and a zero-order phase far from the rest of the series takes its neighbours', after
+  asking you if `prompt` is set (an inverted spectrum looks just like a wrongly phased one).
+  Phases from `:pdata`, a vector or a file are used exactly as given.
+- `prompt`: ask before replacing an automatic phase that looks wrong. By default only in an
+  interactive session; otherwise the replacement is made and a warning printed.
 - `labels`: names of multiplets to create before picking; more are created as you pick.
 - `reference`: the name of the reference multiplet, picked in this analysis. Or, for ¹⁹F,
   ³¹P or another nucleus, a ¹H `PeakTracker` of the same samples with DSS picked: the
@@ -115,9 +119,10 @@ peaktrack1d(expt::Union{Integer,AbstractString}; kwargs...) = peaktrack1d([expt]
 peaktrack1d(spec::NMRData; kwargs...) = peaktrack1d([spec]; kwargs...)
 
 function peaktrack1d(data::AbstractVector{<:NMRData}; lb=1.0, zerofill=2, solvent=:auto,
-                     phase=:auto, call=analysiscall("peaktrack1d", data), kwargs...)
+                     phase=:auto, prompt::Bool=isinteractive(),
+                     call=analysiscall("peaktrack1d", data), kwargs...)
     if all(d -> dims(d, 1) isa TimeDimension, data)
-        processing = Processing(data; lb, zerofill, solvent, phase)
+        processing = Processing(data; lb, zerofill, solvent, phase, prompt)
         s = SpectrumSeries(processing)
     elseif all(d -> any(x -> x isa FrequencyDimension, dims(d)), data)
         processing = nothing

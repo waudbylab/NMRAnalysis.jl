@@ -5,8 +5,11 @@
 
 @setup_workload begin
     lorentzian(u, u0, w) = w^2 / (w^2 + (u - u0)^2)
-    axis(dim, δ, bf, nucleus) = dim(δ; metadata=Dict{Symbol,Any}(:bf => bf, :label => nucleus,
-                                                                  :window => ExponentialWindow(5.0, 0.1)))
+    axis(dim, δ, bf, nucleus) = dim(δ;
+                                    metadata=Dict{Symbol,Any}(:bf => bf, :label => nucleus,
+                                                              :window =>
+                                                                  ExponentialWindow(5.0,
+                                                                                    0.1)))
     H = collect(range(10.0, 6.0; length=512))
     N = collect(range(130.0, 105.0; length=64))
     T = [0.01, 0.05, 0.1, 0.2, 0.4]
@@ -24,12 +27,17 @@
             with_logger(NullLogger()) do
                 mktempdir() do dir
                     cd(dir) do
-                        savenmr("1", NMRData(noise(series1d),
-                                             (axis(F1Dim, H, 600.13e6, "1H"), X2Dim(1:length(T)))))
-                        savenmr("2", NMRData(noise(series2d),
-                                             (axis(F1Dim, H, 600.13e6, "1H"),
-                                              axis(F2Dim, N, 60.82e6, "15N"), X3Dim(1:length(T)))))
-                        write("peaks.txt", join(("$l $h $n" for (l, h, n, _) in peaks), "\n"))
+                        savenmr("1",
+                                NMRData(noise(series1d),
+                                        (axis(F1Dim, H, 600.13e6, "1H"),
+                                         X2Dim(1:length(T)))))
+                        savenmr("2",
+                                NMRData(noise(series2d),
+                                        (axis(F1Dim, H, 600.13e6, "1H"),
+                                         axis(F2Dim, N, 60.82e6, "15N"),
+                                         X3Dim(1:length(T)))))
+                        write("peaks.txt",
+                              join(("$l $h $n" for (l, h, n, _) in peaks), "\n"))
 
                         screenshot(nothing; save=true) do
                             return relaxation1d("1"; T, model=:exponential, prompt=false)
@@ -38,7 +46,8 @@
                             return relaxation2d("2"; T, peaklist="peaks.txt", prompt=false)
                         end
                         screenshot(nothing; save=true) do
-                            return titration2d("2"; L0=[0, 10, 20, 40, 80], peaklist="peaks.txt",
+                            return titration2d("2"; L0=[0, 10, 20, 40, 80],
+                                               peaklist="peaks.txt",
                                                prompt=false)
                         end
                     end
