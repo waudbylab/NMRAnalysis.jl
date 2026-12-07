@@ -35,7 +35,8 @@ using ..NMRAnalysis: refpower, ν1ref, linearity, inhomogeneity, powers, fields
 using ..NMRAnalysis: csvcolumn, csvcolumns, csvvalue, safename, sanitizelabel, backupfile,
                      backupfolder, writetable, shortpath, peaklistfile
 # parameter resolution: argument, then annotation/acqus, then ask - see src/prompts.jl
-using ..NMRAnalysis: annotation, acqusvalue, ask, askchoice, askvector, askpath, parsevector,
+using ..NMRAnalysis: annotation, acqusvalue, ask, askchoice, askvector, askpath,
+                     parsevector,
                      renamedkeyword
 # the call that produced an analysis - see src/calls.jl
 using ..NMRAnalysis: AnalysisCall, analysiscall, callvalue

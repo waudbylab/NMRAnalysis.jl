@@ -87,7 +87,6 @@ include("analysis1d/Analysis1D.jl")
 # collide with the registry-based `analyse` above. Names are brought in by the selective
 # `@reexport using .Analysis1D: …` below instead.
 
-
 export analyse, register_analysis!, MultiFileRule
 export viscosity
 # B₁ fields: the calibration mapping power to field strength, and the distribution of that
