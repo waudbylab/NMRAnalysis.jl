@@ -179,11 +179,11 @@ function fixphases!(phases, phasing, fids; refit=refitzero, keep=Int[], prompt=f
     for k in setdiff(fitted[outliers], keep)
         p0 = neighbourphase(phases, good, k)
         found = round(phases[k][1]; digits=1)
-        far = "The zero-order phase of experiment $k, $found°, is far from the rest of " *
+        far = "The zero-order phase of experiment $k, $(found)°, is far from the rest of " *
               "the series, around $(round(centre; digits=1))°"
         if askchoice("$far. If this spectrum is inverted, keep its phase.",
                      ["Use its neighbours' zero-order phase, $(round(p0; digits=1))°",
-                      "Keep its own zero-order phase, $found°"]; prompt) == 2
+                      "Keep its own zero-order phase, $(found)°"]; prompt) == 2
             continue
         end
         prompt || @warn "$far, so it takes the zero-order phase of its neighbours, " *
