@@ -170,7 +170,10 @@ multiplet's own `centre (ppm)` and `referenced (ppm)` describe the multiplet in 
 rather than the line, so they are repeated down its lines, as `fitstatus` is in 2D. Nothing
 is fitted, so there is no `results.csv`; the picks go in `peaklist.csv` (keyed by `label`,
 `reference`, `line` and `plane`), and the processing of time-domain data, phases included,
-in `processing.csv`, which can be passed back as `phase` to repeat it.
+in `processing.csv`, which can be passed back as `phase` to repeat it. Shifts referenced
+indirectly to a ¹H analysis also write `reference.csv`, keyed by `spectrum`, with the
+`reference` label and the `frequency (Hz)` of 0 ppm on the ¹H scale, so that the analysis
+reopens without the ¹H one; passed back as `reference` it repeats the referencing.
 
 Peak tracking also writes three **wide** files, `shifts.csv`, `referencedshifts.csv` and
 `heights.csv`, for opening in a spreadsheet: one row per plane, keyed by `plane` and the

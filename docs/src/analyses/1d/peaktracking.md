@@ -85,18 +85,9 @@ f = peaktrack1d(31:50; reference=h)
 Give the spectra in matching order: the first ¹⁹F spectrum is referenced with the first ¹H
 spectrum.
 
-The ¹H analysis is not saved inside the ¹⁹F output folder. To come back to both later, reopen
-the ¹H folder first, then pass it when you reopen the ¹⁹F one:
-
-```julia
-h = peaktrack1d("H-output")
-f = peaktrack1d("F-output"; reference=h)
-```
-
-Reopening the ¹⁹F folder without `reference=` raises an error that says so, rather than
-silently dropping the referenced shifts.
-
-![A ³¹P series referenced to DSS from the ¹H analysis, with the reference shown as external](../../assets/peaktrack1d-hetero.png)
+The output folder keeps what the ¹⁹F shifts need from the ¹H analysis, in `reference.csv`, so
+you can reopen it on its own with `peaktrack1d("F-output")`. Pass `reference=h` to use a
+different ¹H analysis instead, for example after repicking DSS.
 
 ## Keys
 
@@ -128,6 +119,7 @@ Scroll to zoom, right-drag to pan, and ctrl-click to reset the view.
 | `summary.txt` | The processing, the reference and each peak's range of shifts |
 | `shifts.csv` | The shift of every line, one row per spectrum and one column per line |
 | `referencedshifts.csv` | The same, referenced |
+| `reference.csv` | For ¹⁹F or ³¹P referenced to DSS: the ¹H frequency of 0 ppm in each spectrum |
 | `heights.csv` | The height of every line |
 | `series.csv` | Every line in every spectrum, in one table |
 | `peaklist.csv` | The picks, for **Load** and `peaklist` |

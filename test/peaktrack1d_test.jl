@@ -21,7 +21,8 @@ using NMRAnalysis.PeakTrack1D: coordinatetable, seriestable, peaklisttable, clip
                                isreferenced, widetable,
                                linetable, referencedshift, summaryseries,
                                restore, readtable, saveanalysis, exptfolder,
-                               callcoordinates, callreference,
+                               callcoordinates, callreference, referencetable,
+                               readreference, isreferencefile,
                                p1outliers, P1TOLERANCE, neighbourphase, p0outliers,
                                wrap180, fixphases!, makeexternal!
 using NMRAnalysis.PeakTrack1D: PickedReference, IndirectReference, referencing, alignment,
@@ -421,8 +422,8 @@ end
     @test referencing("D_SS", 0.5, fs) == ("D-SS", PickedReference(0.5))
     @test first(referencing(h, 0.0, fs)) == "DSS"
     @test referencing(("DSS", r), 0.0, fs) == ("DSS", r)
-    @test callreference(h) === :indirect && callreference("DSS") == "DSS"
-    @test_throws ArgumentError referencing(:indirect, 0.0, fs)
+    @test callreference(h) === nothing && callreference("DSS") == "DSS"
+    @test !isreferencefile("DSS")
 
     # saved output says how it was referenced
     t3 = Tracks(["DSS"])
@@ -432,6 +433,14 @@ end
         text = read(joinpath(folder, "referencedshifts.csv"), String)
         @test occursin("indirectly", text) && occursin("TFA (ppm)", text)
         @test occursin("indirectly", read(joinpath(folder, "summary.txt"), String))
+
+        # and saves what it was referenced to, so the analysis reopens without the 1H one
+        file = joinpath(folder, "reference.csv")
+        @test isreferencefile(file) && callreference(file) === nothing
+        label, back = referencing(file, 0.0, fs)
+        @test label == "DSS" && back.label == "DSS"
+        @test isequal(back.frequencies, r.frequencies)
+        @test_throws DimensionMismatch readreference(file, three)
     end
 end
 

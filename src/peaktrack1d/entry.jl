@@ -49,8 +49,9 @@ plot, and **Load** restores the picks saved there.
   ³¹P or another nucleus, a ¹H `PeakTracker` of the same samples with DSS picked: the
   shifts are then referenced indirectly to it on the IUPAC unified scale, using NMRTools'
   Ξ ratios, matching spectra one to one in order (see [`IndirectReference`](@ref)). The
-  two must have the same number of spectra, recorded at the same field. The ¹H analysis is
-  not saved with the ¹⁹F one, so pass it again when reopening it.
+  two must have the same number of spectra, recorded at the same field. The frequencies
+  this gives are saved in `reference.csv`, so a saved analysis reopens with its reference;
+  passing that file or a different ¹H analysis as `reference` replaces it.
 - `refshift`: the shift (ppm) at which a picked reference is placed when aligning and
   referencing.
 - `coordinates`: what distinguishes the planes, one value per plane: a vector, a pair such
@@ -100,8 +101,7 @@ p = peaktrack1d("out")                              # reopen from the saved fold
 
 h = peaktrack1d(11:42)                              # ¹H, with DSS picked as the reference
 f = peaktrack1d(51:82; reference=h)                 # ¹⁹F of the same samples, on DSS
-h = peaktrack1d("H-output")                         # reopen both later; the ¹⁹F one
-f = peaktrack1d("F-output"; reference=h)            # needs the ¹H analysis again
+f = peaktrack1d("F-output")                         # reopens with its reference to DSS
 clipboard(p)
 ```
 
@@ -153,9 +153,13 @@ function peaktrack1d(p::PeakTracker; kwargs...)
                       gain=p.view.gain[], call=p.call, outputdir=p.outputdir[], kwargs...)
 end
 
-"The reference as recorded in `analysis.toml`: a ¹H analysis has no literal form, so it is marked."
+"""
+The reference as recorded in `analysis.toml`. An indirect reference is recorded by the
+`reference.csv` saved beside it (see [`writereference`](@ref)), not by what was passed.
+"""
 callreference(reference) = reference
-callreference(::PeakTracker) = :indirect
+callreference(::PeakTracker) = nothing
+callreference(name::AbstractString) = isreferencefile(name) ? nothing : name
 
 "The experiment folder holding `path`, which may name its processed data instead."
 function exptfolder(path::AbstractString)

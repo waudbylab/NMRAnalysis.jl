@@ -84,6 +84,40 @@ function restore(s::SpectrumSeries, path::AbstractString; kw...)
     return restore(s, readtable(path)...; path, kw...)
 end
 
+"A file name that holds a saved indirect reference rather than naming a multiplet."
+isreferencefile(name::AbstractString) = endswith(name, ".csv") && isfile(name)
+
+"""
+    referencetable(r::IndirectReference) -> (header, rows)
+
+Column names and rows of `reference.csv`: for each spectrum, the frequency (Hz) of 0 ppm on
+the ¹H scale that its shifts are referenced to (`NA` where DSS was not picked), and the
+label of that ¹H reference. Everything of the ¹H analysis that the ¹⁹F shifts depend on.
+"""
+function referencetable(r::IndirectReference)
+    header = ["spectrum", "reference", csvcolumn("frequency", "Hz")]
+    rows = [[string(i), cellvalue(r.label), csvvalue(ν)]
+            for (i, ν) in enumerate(r.frequencies)]
+    return header, rows
+end
+
+"""
+    readreference(path, s) -> (label, IndirectReference)
+
+The indirect reference saved in `reference.csv`, for the spectra `s`.
+"""
+function readreference(path::AbstractString, s::SpectrumSeries)
+    header, rows = readtable(path)
+    jr = columnindex(header, "reference", path)
+    jf = columnindex(header, csvcolumn("frequency", "Hz"), path)
+    length(rows) == length(s) ||
+        throw(DimensionMismatch("$path holds the reference of $(length(rows)) spectra, " *
+                                "but there are $(length(s)) here"))
+    r = IndirectReference([something(tryparse(Float64, row[jf]), NaN) for row in rows],
+                          cleanlabel(first(rows)[jr]))
+    return r.label, r
+end
+
 "The `(p0, p1)` phases, in experiment order, from a `processing.csv`."
 function readphases(path::AbstractString)
     header, rows = readtable(path)
@@ -169,16 +203,14 @@ function writesummary(path::AbstractString, p::PeakTracker, folder)
                     "   $(length(cs)) of $n spectra   $span")
         end
         isnothing(p.call) && return
-        if isnothing(p.processing)
-            writereproduce(io, folder, p.call; peaklist=joinpath(folder, "peaklist.csv"))
-        else
-            writereproduce(io, folder, p.call; lb=p.processing.lb[],
-                           phase=joinpath(folder, "processing.csv"),
-                           peaklist=joinpath(folder, "peaklist.csv"))
-        end
-        isfile(joinpath(folder, RECORD)) && p.reference isa IndirectReference &&
-            println(io, "Reopen with the 1H analysis: peaktrack1d(",
-                    repr(relpath(abspath(folder))), "; reference=h)")
+        extra = Pair{Symbol,Any}[]
+        isnothing(p.processing) ||
+            push!(extra, :lb => p.processing.lb[],
+                  :phase => joinpath(folder, "processing.csv"))
+        push!(extra, :peaklist => joinpath(folder, "peaklist.csv"))
+        p.reference isa IndirectReference &&
+            push!(extra, :reference => joinpath(folder, "reference.csv"))
+        writereproduce(io, folder, p.call; extra...)
         return
     end
     return path
@@ -209,7 +241,7 @@ const HEIGHTNOTE = "Heights: the intensity at each line's maximum, divided by sc
 Write the output folder: `summary.txt`, `peaklist.csv` (what was picked, which **Load**
 reads back), `series.csv` (every line in every plane), the wide files `shifts.csv`,
 `referencedshifts.csv` (once the reference is picked anywhere) and `heights.csv` (see
-[`linetable`](@ref)), `processing.csv` for time-domain data, `stack.pdf` (the region shown
+[`linetable`](@ref)), `processing.csv` for time-domain data, `reference.csv` for shifts referenced indirectly (see [`referencetable`](@ref)), `stack.pdf` (the region shown
 in the window), and in `peaks/` one CSV and one plot per multiplet. An existing folder is
 moved aside first, and the figures saved into it with the `f` key are copied across.
 Returns the folder.
@@ -232,6 +264,8 @@ function saveanalysis(p::PeakTracker, folder::AbstractString)
     isnothing(p.processing) ||
         writetable(joinpath(dir, "processing.csv"), comments,
                    processingtable(p.processing)...)
+    p.reference isa IndirectReference &&
+        writetable(joinpath(dir, "reference.csv"), comments, referencetable(p.reference)...)
     save(joinpath(dir, "stack.pdf"), stackplot(p); backend=CairoMakie, pt_per_unit=1)
 
     t = tracks(p)
