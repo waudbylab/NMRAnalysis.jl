@@ -28,6 +28,8 @@ processed in TopSpin instead.
 | `reference` | The name of the reference peak, or a ¹H analysis to reference other nuclei to DSS |
 | `peaklist` | Picks to start from: a saved `peaklist.csv`, or an earlier analysis |
 
+Pass the name of a saved output folder instead of experiments, as in `peaktrack1d("out")`, to open that analysis again, as `reopen("out")` does.
+
 ### Example
 
 A ¹⁹F titration of an SH3 domain:
@@ -82,6 +84,17 @@ f = peaktrack1d(31:50; reference=h)
 
 Give the spectra in matching order: the first ¹⁹F spectrum is referenced with the first ¹H
 spectrum.
+
+The ¹H analysis is not saved inside the ¹⁹F output folder. To come back to both later, reopen
+the ¹H folder first, then pass it when you reopen the ¹⁹F one:
+
+```julia
+h = peaktrack1d("H-output")
+f = peaktrack1d("F-output"; reference=h)
+```
+
+Reopening the ¹⁹F folder without `reference=` raises an error that says so, rather than
+silently dropping the referenced shifts.
 
 ![A ³¹P series referenced to DSS from the ¹H analysis, with the reference shown as external](../../assets/peaktrack1d-hetero.png)
 

@@ -8,6 +8,7 @@
     peaktrack1d(spectra; kwargs...)
     peaktrack1d(fids; lb=1.0, zerofill=2, solvent=:auto, phase=:auto, kwargs...)
     peaktrack1d(previous::PeakTracker; kwargs...)
+    peaktrack1d(folder; kwargs...)
 
 Follow the positions of peaks across a series of 1D spectra, drawn as a stack. Each peak is
 a multiplet of one or more lines: pick each line by painting along its trajectory, then
@@ -24,6 +25,8 @@ plot, and **Load** restores the picks saved there.
 # Arguments
 - `expts`: an experiment folder or number, or a list or range of them (e.g. `11:42`),
   relative to the working directory. Each may be 1D or pseudo-2D.
+- `folder`: an output folder saved earlier, which is reopened as `reopen(folder; kwargs...)`
+  does, with the keywords given replacing those recorded.
 - `spectra`: processed spectra, as one `NMRData` or a vector of them, sharing one chemical
   shift axis.
 - `fids`: time-domain data from `loadfid`, as one `NMRData` or a vector of them.
@@ -46,7 +49,8 @@ plot, and **Load** restores the picks saved there.
   ³¹P or another nucleus, a ¹H `PeakTracker` of the same samples with DSS picked: the
   shifts are then referenced indirectly to it on the IUPAC unified scale, using NMRTools'
   Ξ ratios, matching spectra one to one in order (see [`IndirectReference`](@ref)). The
-  two must have the same number of spectra, recorded at the same field.
+  two must have the same number of spectra, recorded at the same field. The ¹H analysis is
+  not saved with the ¹⁹F one, so pass it again when reopening it.
 - `refshift`: the shift (ppm) at which a picked reference is placed when aligning and
   referencing.
 - `coordinates`: what distinguishes the planes, one value per plane: a vector, a pair such
@@ -92,9 +96,12 @@ p = peaktrack1d(11:42)
 p = peaktrack1d(11:42; process=false)               # the processed spectra instead
 p = peaktrack1d(11:42; peaklist="out/peaklist.csv") # carry on from a saved analysis
 p = peaktrack1d(p)                                  # reopen
+p = peaktrack1d("out")                              # reopen from the saved folder
 
 h = peaktrack1d(11:42)                              # ¹H, with DSS picked as the reference
 f = peaktrack1d(51:82; reference=h)                 # ¹⁹F of the same samples, on DSS
+h = peaktrack1d("H-output")                         # reopen both later; the ¹⁹F one
+f = peaktrack1d("F-output"; reference=h)            # needs the ¹H analysis again
 clipboard(p)
 ```
 
@@ -107,15 +114,21 @@ function peaktrack1d(expts::AbstractVector{<:Union{Integer,AbstractString}};
                      reference=DEFAULTREFERENCE, refshift=0.0, kwargs...)
     isempty(expts) && throw(ArgumentError("no experiments to track peaks in"))
     call = analysiscall("peaktrack1d", expts; process, zerofill, solvent,
-                        coordinates=callcoordinates(coordinates), reference,
-                        refshift)
+                        coordinates=callcoordinates(coordinates),
+                        reference=callreference(reference), refshift)
     paths = string.(expts)
     data = process ? loadfid.(exptfolder.(paths)) : loadnmr.(paths)
     return peaktrack1d(data; zerofill, solvent, coordinates, reference, refshift, call,
                        kwargs...)
 end
 
-peaktrack1d(expt::Union{Integer,AbstractString}; kwargs...) = peaktrack1d([expt]; kwargs...)
+peaktrack1d(expt::Integer; kwargs...) = peaktrack1d([expt]; kwargs...)
+
+function peaktrack1d(expt::AbstractString; kwargs...)
+    isfile(joinpath(expt, RECORD)) && return reopen(expt; kwargs...)
+    return peaktrack1d([expt]; kwargs...)
+end
+
 peaktrack1d(spec::NMRData; kwargs...) = peaktrack1d([spec]; kwargs...)
 
 function peaktrack1d(data::AbstractVector{<:NMRData}; lb=1.0, zerofill=2, solvent=:auto,
@@ -139,6 +152,10 @@ function peaktrack1d(p::PeakTracker; kwargs...)
                       reference=(multiplets(tracks(p))[REF].label, p.reference),
                       gain=p.view.gain[], call=p.call, outputdir=p.outputdir[], kwargs...)
 end
+
+"The reference as recorded in `analysis.toml`: a ¹H analysis has no literal form, so it is marked."
+callreference(reference) = reference
+callreference(::PeakTracker) = :indirect
 
 "The experiment folder holding `path`, which may name its processed data instead."
 function exptfolder(path::AbstractString)

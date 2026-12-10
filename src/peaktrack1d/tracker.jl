@@ -157,6 +157,14 @@ function referencing(source::PeakTracker, refshift, s)
 end
 referencing(r::Tuple{AbstractString,Referencing}, refshift, s) = String(first(r)), last(r)
 
+# `:indirect` marks, in analysis.toml, a reference that was a ¹H analysis (see `callreference`)
+function referencing(r::Symbol, refshift, s)
+    throw(ArgumentError("this analysis was referenced indirectly to DSS in a 1H analysis, " *
+                        "which is not saved with it. Pass that analysis as reference=, as " *
+                        "in peaktrack1d(\"out\"; reference=h), or reference=\"DSS\" to pick " *
+                        "the reference in this analysis instead"))
+end
+
 "How the shifts are referenced, in words."
 function referencetext(p::PeakTracker)
     label = multiplets(tracks(p))[REF].label

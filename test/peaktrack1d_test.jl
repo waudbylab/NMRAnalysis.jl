@@ -21,7 +21,7 @@ using NMRAnalysis.PeakTrack1D: coordinatetable, seriestable, peaklisttable, clip
                                isreferenced, widetable,
                                linetable, referencedshift, summaryseries,
                                restore, readtable, saveanalysis, exptfolder,
-                               callcoordinates,
+                               callcoordinates, callreference,
                                p1outliers, P1TOLERANCE, neighbourphase, p0outliers,
                                wrap180, fixphases!, makeexternal!
 using NMRAnalysis.PeakTrack1D: PickedReference, IndirectReference, referencing, alignment,
@@ -421,6 +421,8 @@ end
     @test referencing("D_SS", 0.5, fs) == ("D-SS", PickedReference(0.5))
     @test first(referencing(h, 0.0, fs)) == "DSS"
     @test referencing(("DSS", r), 0.0, fs) == ("DSS", r)
+    @test callreference(h) === :indirect && callreference("DSS") == "DSS"
+    @test_throws ArgumentError referencing(:indirect, 0.0, fs)
 
     # saved output says how it was referenced
     t3 = Tracks(["DSS"])

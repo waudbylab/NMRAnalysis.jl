@@ -177,7 +177,8 @@ function writesummary(path::AbstractString, p::PeakTracker, folder)
                            peaklist=joinpath(folder, "peaklist.csv"))
         end
         isfile(joinpath(folder, RECORD)) && p.reference isa IndirectReference &&
-            println(io, "Pass reference= the 1H analysis, to reference indirectly again.")
+            println(io, "Reopen with the 1H analysis: peaktrack1d(",
+                    repr(relpath(abspath(folder))), "; reference=h)")
         return
     end
     return path

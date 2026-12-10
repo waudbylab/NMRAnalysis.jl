@@ -25,7 +25,7 @@ import ..NMRAnalysis  # the module itself, for pkgversion(NMRAnalysis)
 using ..NMRAnalysis: askchoice, csvcolumn, csvvalue, safename, sanitizelabel, backupfolder,
                      writetable, shortpath
 # the call that produced an analysis - see src/calls.jl
-using ..NMRAnalysis: AnalysisCall, analysiscall, writereproduce, RECORD
+using ..NMRAnalysis: AnalysisCall, analysiscall, writereproduce, reopen, RECORD
 using ..NMRAnalysis: windowname, outputfolder, capturewindow
 # one table row per entity per plane, as for the 2D analyses
 import ..GUI2D: planeresults
