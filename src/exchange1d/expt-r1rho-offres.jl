@@ -24,7 +24,7 @@ function R1rhoOffResExperiment(filename; calibration=nothing)
         throw(ArgumentError("R1rho experiment $filename must have annotations"))
 
     field_teslas = 2π * metadata(spec, 1, :bf) /
-                   gyromagneticratio(metadata(spec, 1, :nucleus))
+        gyromagneticratio(metadata(spec, 1, :nucleus))
     field_teslas = round(field_teslas; digits=2)
 
     "1d" in annotations(spec, :experiment_type) ||
@@ -48,8 +48,8 @@ function R1rhoOffResExperiment(filename; calibration=nothing)
     fields = hz.(annotations(spec, :r1rho, :power), cal)
     length(fields) == 1 ||
         throw(ArgumentError("off-resonance R1rho experiment $filename annotates " *
-                            "$(length(fields)) spin-lock powers; it takes exactly one, " *
-                            "the offset being what is arrayed"))
+            "$(length(fields)) spin-lock powers; it takes exactly one, " *
+            "the offset being what is arrayed"))
     νSL = only(fields)
 
     # Read relaxation times
@@ -60,8 +60,8 @@ function R1rhoOffResExperiment(filename; calibration=nothing)
     rawintensities = zeros(length(TSL), length(offsets_ppm))
 
     return R1rhoOffResExperiment(spec, field_teslas, sampleconcentrations(spec),
-                                 observed_intensities, predicted_intensities,
-                                 offsets_ppm, νSL, TSL, rawintensities, 0.0, cal)
+        observed_intensities, predicted_intensities,
+        offsets_ppm, νSL, TSL, rawintensities, 0.0, cal)
 end
 
 function default_spin_params(expt::R1rhoOffResExperiment, nstates)
@@ -69,8 +69,8 @@ function default_spin_params(expt::R1rhoOffResExperiment, nstates)
     δs = fill(expt.spec[1, :offsetppm], nstates)
     δs[2:end] .+= randn(nstates - 1)
     return [:delta => δs,
-            Symbol("R2_", fl) => fill(10.0, nstates),
-            Symbol("R1_", fl) => [1.5]]
+        Symbol("R2_", fl) => fill(10.0, nstates),
+        Symbol("R1_", fl) => [1.5]]
 end
 
 function default_nuisance_params(expt::R1rhoOffResExperiment)
@@ -121,12 +121,21 @@ exponential of this rate.
 function simulate!(expt::R1rhoOffResExperiment, model, params)
     d = B1Distribution(expt.calibration)
     T = mean(expt.TSL)
+    p = populations(model, params, expt)          # major state first
+    major = [1; zeros(length(p) - 1)]
 
     for k in eachindex(expt.offsets_ppm)
-        # R1rho from the inverse of the trace of the inverse Liouvillian (Koss), in place
-        # of the least negative eigenvalue, as before.
+        offset = expt.offsets_ppm[k]
+        Ω = (offset - expt.spec[1, :offsetppm]) * expt.spec[1, :bf] * 1e-6
+        θnom = atan(expt.νSL, Ω)
+
         expt.predicted_intensities[k] = b1rate(d, expt.νSL, T) do ν
-            return -1 / tr(inv(liouvillian(model, params, expt, expt.offsets_ppm[k], ν)))
+            L = liouvillian(model, params, expt, offset, ν)
+            θ = θnom * ν / expt.νSL
+            u = [sin(θ), 0, cos(θ)]     # tilt vector for this νSL, offset, and B₁
+            ρ0 = kron([p...], u)
+            e = kron(major, u)
+            return -dot(e, ρ0) / dot(e, L \ ρ0)
         end
     end
 end
@@ -139,11 +148,11 @@ Acquisition parameters worth recording alongside a saved fit (see
 """
 function experimentinfo(expt::R1rhoOffResExperiment)
     return ["Type" => "Off-resonance R1ρ",
-            "Field" => _format_field(expt.field_teslas),
-            "Spin-lock strength" => "$(round(expt.νSL; digits=1)) Hz",
-            "B₁ calibration" => string(expt.calibration),
-            "Offsets" =>
-                "$(length(expt.offsets_ppm)) points, " *
+        "Field" => _format_field(expt.field_teslas),
+        "Spin-lock strength" => "$(round(expt.νSL; digits=1)) Hz",
+        "B₁ calibration" => string(expt.calibration),
+        "Offsets" =>
+            "$(length(expt.offsets_ppm)) points, " *
                 "$(round(minimum(expt.offsets_ppm); digits=3)) to " *
                 "$(round(maximum(expt.offsets_ppm); digits=3)) ppm"]
 end
@@ -158,7 +167,7 @@ function plotresult!(gl, expt::R1rhoOffResExperiment, fitresult; axiskw=(;))
 
     title = "Off-resonance R₁ρ ($(Int(round(expt.νSL; digits=0))) Hz)"
     ax1, ax2 = resultpanels!(gl; xlabel="Spin-lock offset / ppm", ylabel="R₁ρ / s⁻¹",
-                             title=title, xreversed=true, axiskw=axiskw)
+        title=title, xreversed=true, axiskw=axiskw)
 
     vlines!(ax1, params_value.spin.delta; color=palettecolor(3), linestyle=:dash)
     hlines!(ax1, [0.0]; color=:black, linewidth=0.5)
