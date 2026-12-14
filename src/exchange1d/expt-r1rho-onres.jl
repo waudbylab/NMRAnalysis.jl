@@ -24,7 +24,7 @@ function R1rhoOnResExperiment(filename; calibration=nothing)
         throw(ArgumentError("R1rho experiment $filename must have annotations"))
 
     field_teslas = 2π * metadata(spec, 1, :bf) /
-        gyromagneticratio(metadata(spec, 1, :nucleus))
+                   gyromagneticratio(metadata(spec, 1, :nucleus))
     field_teslas = round(field_teslas; digits=2)
 
     "1d" in annotations(spec, :experiment_type) ||
@@ -48,8 +48,8 @@ function R1rhoOnResExperiment(filename; calibration=nothing)
     rawintensities = zeros(length(TSL), length(νSL))
 
     return R1rhoOnResExperiment(spec, field_teslas, sampleconcentrations(spec),
-        observed_intensities, predicted_intensities, νSL, TSL,
-        rawintensities, 0.0, cal)
+                                observed_intensities, predicted_intensities, νSL, TSL,
+                                rawintensities, 0.0, cal)
 end
 
 function default_spin_params(expt::R1rhoOnResExperiment, nstates)
@@ -57,8 +57,8 @@ function default_spin_params(expt::R1rhoOnResExperiment, nstates)
     δs = fill(expt.spec[1, :offsetppm], nstates)
     δs[2:end] .+= randn(nstates - 1)
     return [:delta => δs,
-        Symbol("R2_", fl) => fill(10.0, nstates),
-        Symbol("R1_", fl) => [1.5]]
+            Symbol("R2_", fl) => fill(10.0, nstates),
+            Symbol("R1_", fl) => [1.5]]
 end
 
 function default_nuisance_params(expt::R1rhoOnResExperiment)
@@ -144,10 +144,10 @@ Acquisition parameters worth recording alongside a saved fit (see
 """
 function experimentinfo(expt::R1rhoOnResExperiment)
     return ["Type" => "On-resonance R1ρ",
-        "Field" => _format_field(expt.field_teslas),
-        "B₁ calibration" => string(expt.calibration),
-        "Spin-lock strengths" =>
-            "$(length(expt.νSL)) points, " *
+            "Field" => _format_field(expt.field_teslas),
+            "B₁ calibration" => string(expt.calibration),
+            "Spin-lock strengths" =>
+                "$(length(expt.νSL)) points, " *
                 "$(round(minimum(expt.νSL); digits=1)) to " *
                 "$(round(maximum(expt.νSL); digits=1)) Hz"]
 end
@@ -160,7 +160,7 @@ function plotresult!(gl, expt::R1rhoOnResExperiment, fitresult; axiskw=(;))
     wres = ratewres(expt)
 
     ax1, ax2 = resultpanels!(gl; xlabel="Spin-lock strength / Hz", ylabel="R₁ρ / s⁻¹",
-        title="On-resonance R₁ρ", axiskw=axiskw)
+                             title="On-resonance R₁ρ", axiskw=axiskw)
 
     hlines!(ax1, [0.0]; color=:black, linewidth=0.5)
     measured!(ax1, x, yobs; color=palettecolor(1))

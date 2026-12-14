@@ -838,6 +838,16 @@ function _save_results(result::FitResult, call=nothing)
         push!(saved, joinpath("experiments", "$name.pdf"))
     end
 
+    # the exponential fits behind an R₁ρ experiment's rates, beside that experiment's plot
+    for expt in result.prob.experiments
+        f = decayfigure(expt)
+        isnothing(f) && continue
+        name = safename(short_expt_path(expt))
+        save(joinpath(outputfolder, "experiments", "$(name)_decays.pdf"), f;
+             backend=CairoMakie)
+        push!(saved, joinpath("experiments", "$(name)_decays.pdf"))
+    end
+
     # Overlays of comparable experiments span several of them, so - like a cluster plot in
     # the 2D interface - they have no single experiment's data to sit beside and stay at
     # the top level under a prefixed name.
