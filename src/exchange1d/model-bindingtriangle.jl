@@ -17,8 +17,8 @@ nmolecules(::TriangleBindingModel) = 2
 molecules(::TriangleBindingModel) = Dict(:A => "observed", :X => "titrant")
 function defaultparams(::TriangleBindingModel)
     return ComponentArray(; logKd1=log(100.0), logkoff1=log(1000.0),
-        logKd2=log(500.0), logkoff2=log(5000.0),
-        logkex=log(1000.0))
+                          logKd2=log(500.0), logkoff2=log(5000.0),
+                          logkex=log(1000.0))
 end
 
 """
@@ -47,9 +47,9 @@ function populations(model::TriangleBindingModel, params, expt)
     # Free ligand from quadratic solution (n1=n2=1, parallel sites)
     # From TITAN bmGeneralThreeStateParallel
     Lfree = real((Kd2*(X0 - A0) + Kd1*(X0 - (Kd2 + A0)) +
-        sqrt(4*Kd1*Kd2*(Kd1 + Kd2)*A0 +
-            (Kd1*X0 + Kd2*X0 + Kd1*Kd2 - (Kd1 + Kd2)*A0)^2)) /
-        (2*(Kd1 + Kd2)))
+                  sqrt(4*Kd1*Kd2*(Kd1 + Kd2)*A0 +
+                       (Kd1*X0 + Kd2*X0 + Kd1*Kd2 - (Kd1 + Kd2)*A0)^2)) /
+                 (2*(Kd1 + Kd2)))
 
     kon1 = koff1 / Kd1
     kon2 = koff2 / Kd2
@@ -96,9 +96,9 @@ function exchangematrix(model::TriangleBindingModel, params, expt)
     A0, X0 = modelconcentrations(model, expt)
 
     Lfree = real((Kd2*(X0 - A0) + Kd1*(X0 - (Kd2 + A0)) +
-        sqrt(4*Kd1*Kd2*(Kd1 + Kd2)*A0 +
-            (Kd1*X0 + Kd2*X0 + Kd1*Kd2 - (Kd1 + Kd2)*A0)^2)) /
-        (2*(Kd1 + Kd2)))
+                  sqrt(4*Kd1*Kd2*(Kd1 + Kd2)*A0 +
+                       (Kd1*X0 + Kd2*X0 + Kd1*Kd2 - (Kd1 + Kd2)*A0)^2)) /
+                 (2*(Kd1 + Kd2)))
 
     kon1 = koff1 / Kd1
     kon2 = koff2 / Kd2
@@ -110,8 +110,8 @@ function exchangematrix(model::TriangleBindingModel, params, expt)
     kcb = kex * Kd2 / (Kd1 + Kd2)
 
     return [-kab-kac kba kca;
-        kab -kba-kbc kcb;
-        kac kbc -kca-kcb]
+            kab -kba-kbc kcb;
+            kac kbc -kca-kcb]
 end
 
 """
