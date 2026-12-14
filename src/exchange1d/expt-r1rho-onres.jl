@@ -119,7 +119,7 @@ function simulate!(expt::R1rhoOnResExperiment, model, params)
     spinlock_ppm = params.spin.delta[1]
     d = B1Distribution(expt.calibration)
     T = mean(expt.TSL)
-    p = populations(model, params, expt)          # major state first
+    p = collect(populations(model, params, expt))  # major state first
     major = [1; zeros(length(p) - 1)]
 
     for k in eachindex(expt.νSL)

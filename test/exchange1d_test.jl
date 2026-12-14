@@ -424,6 +424,48 @@ end
         @test isnothing(NMRAnalysis.Exchange1D.decayfigure(fakecest()))
     end
 
+    @testset "R1rho simulate! - tilt follows the fitted resonance" begin
+        # A slowly exchanging minor state leaves the decay close to a single exponential,
+        # at the slowest rate of the Liouvillian, wherever the spin-lock is applied. That
+        # holds only if the projection axis is the effective field at the *fitted* major
+        # state resonance (0.3 ppm), not at the centre of the spectrum.
+        model = TwoStateModel()
+        pB = 0.05
+        params = ComponentArray(;
+                                model=ComponentArray(; logkex=log(300.0),
+                                                     dGB=log((1 - pB) / pB)),
+                                spin=ComponentArray(; delta=[0.3, 1.3],
+                                                    R1_14p1T=[1.0], R2_14p1T=[10.0, 10.0]),
+                                nuisance=ComponentArray())
+        offsets = [0.0, 0.8, 1.1]
+        expt = R1rhoOffResExperiment(StubSpec(600e6), 14.1, Dict{String,Float64}(),
+                                     zeros(3) .± 1.0, zeros(3), offsets, 200.0,
+                                     [0.0, 0.01], zeros(2, 3), 0.01,
+                                     fakecalibration(200.0; inhomogeneity=0.0))
+        simulate!(expt, model, params)
+        for (k, δ) in enumerate(offsets)
+            L = liouvillian(model, params, expt, δ, 200.0)
+            @test expt.predicted_intensities[k] ≈ -maximum(real, eigvals(L)) rtol = 0.01
+        end
+    end
+
+    @testset "R1rho simulate! - binding model populations" begin
+        model = TwoStateBindingModel(Dict(:A => "a", :X => "x"))
+        params = ComponentArray(;
+                                model=ComponentArray(; logKd=log(100.0),
+                                                     logkoff=log(300.0)),
+                                spin=ComponentArray(; delta=[0.0, 1.0],
+                                                    R1_14p1T=[1.0], R2_14p1T=[10.0, 10.0]),
+                                nuisance=ComponentArray())
+        conc = Dict("a" => 1.0, "x" => 200.0)
+        expt = R1rhoOnResExperiment(StubSpec(600e6), 14.1, conc, zeros(2) .± 1.0,
+                                    zeros(2), [100.0, 500.0], [0.0, 0.01], zeros(2, 2),
+                                    0.01, fakecalibration(100.0; inhomogeneity=0.0))
+        simulate!(expt, model, params)
+        @test all(isfinite, expt.predicted_intensities)
+        @test all(expt.predicted_intensities .> 0)
+    end
+
     @testset "R1rho ratewres - per-condition rate residual for display" begin
         expt = fakeonres()
         wr = ratewres(expt)
