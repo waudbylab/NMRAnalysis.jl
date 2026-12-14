@@ -31,16 +31,41 @@ The observed intensity is the sum of ``M_z`` components across all states.
 ## R1ρ Simulation
 
 For on- and off-resonance R1ρ experiments, the effective relaxation rate at each spin-lock
-condition is obtained directly from the Liouvillian ``\mathbf{L}`` (evaluated at that
-experiment's spin-lock offset and field strength), via the inverse-trace relation
+condition is calculated from the Liouvillian ``\mathbf{L}`` (evaluated at that
+experiment's spin-lock offset and field strength) as the inverse of the mean lifetime of the
+magnetisation that the experiment observes.
+
+Each state contributes the three components of its magnetisation, and the spin-lock
+preserves the component along the effective field, which is tilted from the ``z`` axis by
 
 ```math
-R_{1\rho} = -\frac{1}{\mathrm{tr}(\mathbf{L}^{-1})},
+\theta = \arctan(\nu_\text{SL} / \Omega),
 ```
 
-sometimes referred to as the Koss method. On-resonance experiments vary the spin-lock field
-strength at zero offset; off-resonance experiments hold the spin-lock field fixed and vary
-the offset.
+where ``\nu_\text{SL}`` is the spin-lock strength and ``\Omega`` the offset of the
+spin-lock from the major-state resonance. On resonance ``\theta = \pi/2``. With
+``\mathbf{u} = (\sin\theta, 0, \cos\theta)`` the tilt axis, the magnetisation at the
+start of the spin-lock is the equilibrium magnetisation of each state, aligned along it,
+
+```math
+\boldsymbol{\rho}_0 = \mathbf{p} \otimes \mathbf{u},
+```
+
+with ``\mathbf{p}`` the populations, and the signal is the component of the major state
+along the same axis, ``\mathbf{e} = \mathbf{e}_\text{major} \otimes \mathbf{u}``. The
+signal during the spin-lock is ``\mathbf{e}^\top \exp(\mathbf{L}t)\,\boldsymbol{\rho}_0``,
+and the rate is the reciprocal of its mean lifetime:
+
+```math
+R_{1\rho} = \frac{\mathbf{e}^\top \boldsymbol{\rho}_0}
+                  {\int_0^\infty \mathbf{e}^\top \exp(\mathbf{L}t)\,\boldsymbol{\rho}_0 \,\mathrm{d}t}
+           = -\frac{\mathbf{e}^\top \boldsymbol{\rho}_0}
+                    {\mathbf{e}^\top \mathbf{L}^{-1} \boldsymbol{\rho}_0}.
+```
+
+For a single exponential decay this is exactly its rate. Where the decay is a sum of
+exponentials, as it is when exchange is on the timescale of the spin-lock, this is the
+rate that a single exponential matching the area under the decay would have.
 
 ## B₁ Inhomogeneity
 

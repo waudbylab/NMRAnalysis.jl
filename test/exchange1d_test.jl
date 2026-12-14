@@ -409,6 +409,63 @@ end
         @test all(abs.(residuals(offresexpt)) .< 1e-8)
     end
 
+    @testset "R1rho decayfigure - exponential fits behind the rates" begin
+        TSL = [0.0, 0.01, 0.02, 0.04, 0.08]
+        R = [12.0, 9.0]
+        raw = hcat([exp.(-TSL .* r) for r in R]...)
+        on = R1rhoOnResExperiment(FakeSpec("dummy"), 14.1, Dict{String,Float64}(),
+                                  R .± 0.5, copy(R), [100.0, 500.0], TSL, raw, 0.01,
+                                  fakecalibration(100.0))
+        off = R1rhoOffResExperiment(FakeSpec("dummy"), 14.1, Dict{String,Float64}(),
+                                    R .± 0.5, copy(R), [-1.0, 1.0], 250.0, TSL, raw,
+                                    0.01, fakecalibration(250.0))
+        @test NMRAnalysis.Exchange1D.decayfigure(on) isa Figure
+        @test NMRAnalysis.Exchange1D.decayfigure(off) isa Figure
+        @test isnothing(NMRAnalysis.Exchange1D.decayfigure(fakecest()))
+    end
+
+    @testset "R1rho simulate! - tilt follows the fitted resonance" begin
+        # A slowly exchanging minor state leaves the decay close to a single exponential,
+        # at the slowest rate of the Liouvillian, wherever the spin-lock is applied. That
+        # holds only if the projection axis is the effective field at the *fitted* major
+        # state resonance (0.3 ppm), not at the centre of the spectrum.
+        model = TwoStateModel()
+        pB = 0.05
+        params = ComponentArray(;
+                                model=ComponentArray(; logkex=log(300.0),
+                                                     dGB=log((1 - pB) / pB)),
+                                spin=ComponentArray(; delta=[0.3, 1.3],
+                                                    R1_14p1T=[1.0], R2_14p1T=[10.0, 10.0]),
+                                nuisance=ComponentArray())
+        offsets = [0.0, 0.8, 1.1]
+        expt = R1rhoOffResExperiment(StubSpec(600e6), 14.1, Dict{String,Float64}(),
+                                     zeros(3) .± 1.0, zeros(3), offsets, 200.0,
+                                     [0.0, 0.01], zeros(2, 3), 0.01,
+                                     fakecalibration(200.0; inhomogeneity=0.0))
+        simulate!(expt, model, params)
+        for (k, δ) in enumerate(offsets)
+            L = liouvillian(model, params, expt, δ, 200.0)
+            @test expt.predicted_intensities[k] ≈ -maximum(real, eigvals(L)) rtol = 0.01
+        end
+    end
+
+    @testset "R1rho simulate! - binding model populations" begin
+        model = TwoStateBindingModel(Dict(:A => "a", :X => "x"))
+        params = ComponentArray(;
+                                model=ComponentArray(; logKd=log(100.0),
+                                                     logkoff=log(300.0)),
+                                spin=ComponentArray(; delta=[0.0, 1.0],
+                                                    R1_14p1T=[1.0], R2_14p1T=[10.0, 10.0]),
+                                nuisance=ComponentArray())
+        conc = Dict("a" => 1.0, "x" => 200.0)
+        expt = R1rhoOnResExperiment(StubSpec(600e6), 14.1, conc, zeros(2) .± 1.0,
+                                    zeros(2), [100.0, 500.0], [0.0, 0.01], zeros(2, 2),
+                                    0.01, fakecalibration(100.0; inhomogeneity=0.0))
+        simulate!(expt, model, params)
+        @test all(isfinite, expt.predicted_intensities)
+        @test all(expt.predicted_intensities .> 0)
+    end
+
     @testset "R1rho ratewres - per-condition rate residual for display" begin
         expt = fakeonres()
         wr = ratewres(expt)
@@ -660,8 +717,17 @@ end
 
         sharp = onres(0.0)
         simulate!(sharp, model, params)
-        rate(e, ν) = -1 / tr(inv(liouvillian(model, params, e, params.spin.delta[1], ν)))
-        @test sharp.predicted_intensities ≈ [rate(sharp, ν) for ν in νSL]
+        # observable-projected mean lifetime, as `simulate!`: major-state magnetisation
+        # along the tilt axis of a field ν, whose angle scales with ν / ν0
+        p = populations(model, params, sharp)
+        major = [1; zeros(length(p) - 1)]
+        function rate(e, ν, ν0)
+            L = liouvillian(model, params, e, params.spin.delta[1], ν)
+            θ = (π / 2) * ν / ν0
+            u = [sin(θ), 0, cos(θ)]
+            return -dot(kron(major, u), kron(p, u)) / dot(kron(major, u), L \ kron(p, u))
+        end
+        @test sharp.predicted_intensities ≈ [rate(sharp, ν, ν) for ν in νSL]
 
         # The apparent rate of a monoexponential fit to a sum of exponentials lies below
         # the weighted mean of the rates - the point of `b1rate` - by a margin that grows
@@ -669,7 +735,7 @@ end
         broad = onres(0.05)
         simulate!(broad, model, params)
         d = B1Distribution(0.05)
-        meanrates = [b1average(ν -> rate(broad, ν), d, ν0) for ν0 in νSL]
+        meanrates = [b1average(ν -> rate(broad, ν, ν0), d, ν0) for ν0 in νSL]
         @test all(broad.predicted_intensities .< meanrates)
         @test broad.predicted_intensities ≈ meanrates rtol = 0.05
     end

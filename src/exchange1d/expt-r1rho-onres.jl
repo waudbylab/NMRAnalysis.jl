@@ -119,12 +119,19 @@ function simulate!(expt::R1rhoOnResExperiment, model, params)
     spinlock_ppm = params.spin.delta[1]
     d = B1Distribution(expt.calibration)
     T = mean(expt.TSL)
+    p = collect(populations(model, params, expt))  # major state first
+    major = [1; zeros(length(p) - 1)]
 
     for k in eachindex(expt.νSL)
-        # R1rho from the inverse of the trace of the inverse Liouvillian (Koss), in place
-        # of the least negative eigenvalue, as before.
+        # Observable-projected mean lifetime: aligned major-state magnetisation after a
+        # hard 90° pulse, whose flip angle scales with B₁ in the same way as the spin-lock.
         expt.predicted_intensities[k] = b1rate(d, expt.νSL[k], T) do ν
-            return -1 / tr(inv(liouvillian(model, params, expt, spinlock_ppm, ν)))
+            L = liouvillian(model, params, expt, spinlock_ppm, ν)
+            θ = (π / 2) * ν / expt.νSL[k]
+            u = [sin(θ), 0, cos(θ)]
+            ρ0 = kron(p, u)
+            e = kron(major, u)
+            return -dot(e, ρ0) / dot(e, L \ ρ0)
         end
     end
 end

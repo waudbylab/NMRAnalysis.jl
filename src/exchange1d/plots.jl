@@ -90,6 +90,56 @@ function resultfigure(expt, fitresult)
 end
 
 """
+    decaylabels(expt) -> Union{Nothing,Vector{String}}
+
+Labels of the single-exponential decays that were fitted to give each condition's rate in
+an R₁ρ experiment, or `nothing` for an experiment that has no such decays.
+"""
+decaylabels(expt) = nothing
+function decaylabels(expt::R1rhoOnResExperiment)
+    return ["νSL = $(round(v; digits=1)) Hz" for v in expt.νSL]
+end
+function decaylabels(expt::R1rhoOffResExperiment)
+    return ["offset = $(round(v; digits=2)) ppm" for v in expt.offsets_ppm]
+end
+
+"""
+    decayfigure(expt) -> Union{Figure,Nothing}
+
+The single-exponential fits `a exp(-R t)` to the spin-lock decays of an R₁ρ experiment, one
+panel per condition, from which the rates plotted in its result figure were taken. Refitted
+here from `rawintensities` as `integrate!` fitted them.
+"""
+function decayfigure(expt)
+    labels = decaylabels(expt)
+    isnothing(labels) && return nothing
+    n = length(labels)
+    ncols = clamp(n, 1, 4)
+    nrows = ceil(Int, n / ncols)
+    f = Figure(; size=(max(600, ncols * 300), max(300, nrows * 250)))
+    expdecay(t, p) = @. p[1] * exp(-p[2] * t)
+    t = expt.TSL
+    tfine = range(0, maximum(t), 100)
+    for (i, label) in enumerate(labels)
+        row, col = fldmod1(i, ncols)
+        ax = Makie.Axis(f[row, col]; title=label, xgridvisible=false, ygridvisible=false,
+                        xlabel=row == nrows ? "Spin-lock time / s" : "",
+                        ylabel=col == 1 ? "Intensity" : "")
+        y = expt.rawintensities[:, i]
+        errorbars!(ax, t, y, fill(expt.rawnoise, length(t)); color=:black, linewidth=0.7,
+                   whiskerwidth=4)
+        scatter!(ax, t, y; color=palettecolor(1), markersize=6)
+        R = expt.observed_intensities[i]
+        p0 = [1.0, Measurements.value(R)]
+        fit = curve_fit(expdecay, t, y, p0)
+        lines!(ax, tfine, expdecay(tfine, coef(fit)); color=palettecolor(2), linewidth=1.5)
+        text!(ax, 0.95, 0.95; text="R₁ρ = $(round(Measurements.value(R); digits=2)) s⁻¹",
+              space=:relative, align=(:right, :top), fontsize=11)
+    end
+    return f
+end
+
+"""
     combineplots(result) -> Figure
 
 Every experiment of a fit on one grid, at most four columns wide, with the fonts and the

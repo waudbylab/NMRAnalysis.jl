@@ -155,7 +155,7 @@ end
 
 """
 The reference as recorded in `analysis.toml`. An indirect reference is recorded by the
-`reference.csv` saved beside it (see [`writereference`](@ref)), not by what was passed.
+`reference.csv` saved beside it (see [`referencetable`](@ref)), not by what was passed.
 """
 callreference(reference) = reference
 callreference(::PeakTracker) = nothing

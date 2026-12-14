@@ -142,6 +142,7 @@ out/
   experiments/
     <experiment>.pdf  one plot per experiment
     <experiment>.csv  the data behind it, under the same name
+    <experiment>_decays.pdf  R₁ρ experiments only: the exponential fit to each decay
 ```
 
 A joint fit has no per-experiment results: every parameter is shared, whether across the

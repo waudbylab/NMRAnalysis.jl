@@ -121,12 +121,21 @@ exponential of this rate.
 function simulate!(expt::R1rhoOffResExperiment, model, params)
     d = B1Distribution(expt.calibration)
     T = mean(expt.TSL)
+    p = populations(model, params, expt)          # major state first
+    major = [1; zeros(length(p) - 1)]
 
     for k in eachindex(expt.offsets_ppm)
-        # R1rho from the inverse of the trace of the inverse Liouvillian (Koss), in place
-        # of the least negative eigenvalue, as before.
+        offset = expt.offsets_ppm[k]
+        Ω = (offset - params.spin.delta[1]) * expt.spec[1, :bf] * 1e-6
+        θnom = atan(expt.νSL, Ω)
+
         expt.predicted_intensities[k] = b1rate(d, expt.νSL, T) do ν
-            return -1 / tr(inv(liouvillian(model, params, expt, expt.offsets_ppm[k], ν)))
+            L = liouvillian(model, params, expt, offset, ν)
+            θ = θnom * ν / expt.νSL
+            u = [sin(θ), 0, cos(θ)]     # tilt vector for this νSL, offset, and B₁
+            ρ0 = kron([p...], u)
+            e = kron(major, u)
+            return -dot(e, ρ0) / dot(e, L \ ρ0)
         end
     end
 end
