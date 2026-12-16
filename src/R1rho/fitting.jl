@@ -81,9 +81,9 @@ function fitexp(t, I, p)
         R0, 0.0
     end
 
-    @debug "fitexp results" R ± Re
+    @debug "fitexp results" R Re
 
-    return R ± Re
+    return withuncertainty(R, Re)
 end
 
 function optimisewidth!(state)
@@ -120,6 +120,12 @@ function optimisewidth!(state)
         return score(state)
     end
 
+    # a degenerate fit can give a NaN determinant, which argmin would select
+    scores = [isfinite(s) ? s : Inf for s in scores]
+    if all(isinf, scores)
+        @warn "No integration width gave a well-determined fit; keeping the current width."
+        return state[:dx][] = dx0
+    end
     best = argmin(scores)
     @debug "best dx: $(dxs[best])"
     return state[:dx][] = dxs[best]

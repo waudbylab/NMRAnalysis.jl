@@ -1,3 +1,6 @@
+# A NaN or infinite standard error (singular covariance) would make `±` throw a DomainError
+withuncertainty(x, σ) = x ± (isfinite(σ) && σ >= 0 ? σ : 0.0)
+
 function initialisestate(dataset)
     state = Dict{Symbol,Any}()
     state[:dataset] = dataset
@@ -100,10 +103,14 @@ function initialisestate(dataset)
                 [0.1, 0.1, 0.1, 0.1]
             end
         end
-        state[:fitI0] = lift((p, e) -> p[1] ± e[1], state[:fitpars], state[:fiterrs])
-        state[:fitR20] = lift((p, e) -> p[2] ± e[2], state[:fitpars], state[:fiterrs])
-        state[:fitRex] = lift((p, e) -> p[3] ± e[3], state[:fitpars], state[:fiterrs])
-        state[:fitlnk] = lift((p, e) -> p[4] ± e[4], state[:fitpars], state[:fiterrs])
+        state[:fitI0] = lift((p, e) -> withuncertainty(p[1], e[1]),
+                             state[:fitpars], state[:fiterrs])
+        state[:fitR20] = lift((p, e) -> withuncertainty(p[2], e[2]),
+                              state[:fitpars], state[:fiterrs])
+        state[:fitRex] = lift((p, e) -> withuncertainty(p[3], e[3]),
+                              state[:fitpars], state[:fiterrs])
+        state[:fitlnk] = lift((p, e) -> withuncertainty(p[4], e[4]),
+                              state[:fitpars], state[:fiterrs])
         state[:fitR2s] = lift(state[:fitpars]) do p
             return [fitexp(dataset.TSLs[state[:series][i]],
                            state[:intensities][][state[:series][i]], p)
@@ -129,10 +136,10 @@ function initialisestate(dataset)
                 [0.1, 0.1]
             end
         end
-        state[:fitI0_null] = lift((p, e) -> p[1] ± e[1], state[:fitpars_null],
-                                  state[:fiterrs_null])
-        state[:fitR20_null] = lift((p, e) -> p[2] ± e[2], state[:fitpars_null],
-                                   state[:fiterrs_null])
+        state[:fitI0_null] = lift((p, e) -> withuncertainty(p[1], e[1]),
+                                  state[:fitpars_null], state[:fiterrs_null])
+        state[:fitR20_null] = lift((p, e) -> withuncertainty(p[2], e[2]),
+                                   state[:fitpars_null], state[:fiterrs_null])
 
         # Model comparison statistics
         state[:ftest] = lift(state[:fit], state[:fit_null],
