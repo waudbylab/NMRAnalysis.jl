@@ -81,9 +81,9 @@ function fitexp(t, I, p)
         R0, 0.0
     end
 
-    @debug "fitexp results" R ± Re
+    @debug "fitexp results" R Re
 
-    return R ± Re
+    return withuncertainty(R, Re)
 end
 
 function optimisewidth!(state)
