@@ -118,7 +118,14 @@ function exchange1d(filenames::AbstractVector{<:AbstractString}; calibration=not
             println()
         end
         sectionheader("Fitting...")
-        result = fit(prob, p0; fixed=fixedset)
+        result = try
+            fit(prob, p0; fixed=fixedset)
+        catch err
+            err isa InterruptException && rethrow()
+            prompt || rethrow()
+            fitfailure(err)
+            continue  # back to edit the initial parameters
+        end
         display(result)
         prompt || return result
 
@@ -136,6 +143,18 @@ function exchange1d(filenames::AbstractVector{<:AbstractString}; calibration=not
             return result
         end
     end
+end
+
+"""Explain a failed fit, so the initial parameters can be adjusted and the fit tried again."""
+function fitfailure(err)
+    @warn "The fit failed: $(sprint(showerror, err))"
+    println("The simulation or fit could not be completed from these starting values. ",
+            "This usually means that some initial parameter is far from sensible (a ",
+            "rate, population or chemical shift that is extremely large or small), ",
+            "so that the exchange matrix contains non-finite values. Adjust the ",
+            "initial parameters and try again, or fix the parameters you know.")
+    println()
+    return nothing
 end
 
 """The exchange model named by `model`: one already made, or one of its type name."""

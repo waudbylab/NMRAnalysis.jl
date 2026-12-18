@@ -1,4 +1,17 @@
 """
+    regionsum(spec, ppm, width)
+
+Sum `spec` over `ppm ± width/2` along the first (frequency) dimension, returning a plain
+array with that dimension kept at length one. Summing the raw data avoids DimensionalData
+rebuilding the reduced axis, which fails when the region holds a single point.
+"""
+function regionsum(spec, ppm, width)
+    selected = spec[(ppm - width / 2) .. (ppm + width / 2), ntuple(_ -> :, ndims(spec) - 1)...]
+    return sum(data(selected); dims=1)
+end
+
+
+"""
     integrate!(prob::ExchangeProblem, peakppm, noiseppm, ppmwidth)
 
 Integrate all experiments in the problem at the given peak and noise

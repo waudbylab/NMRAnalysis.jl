@@ -46,15 +46,13 @@ function integrate!(expt::R1Experiment, peakppm, noiseppm, ppmwidth)
     spec = expt.spec
 
     # integrate noise region
-    noiseselector = (noiseppm - ppmwidth / 2) .. (noiseppm + ppmwidth / 2)
-    n = sum(spec[noiseselector, :]; dims=F1Dim)
+    n = regionsum(spec, noiseppm, ppmwidth)
 
-    noise = vec(data(n))
+    noise = vec(n)
     noise = std(noise)
 
     # integrate signal region
-    signalselector = (peakppm - ppmwidth / 2) .. (peakppm + ppmwidth / 2)
-    integrals = vec(data(sum(spec[signalselector, :]; dims=F1Dim)))
+    integrals = vec(regionsum(spec, peakppm, ppmwidth))
 
     # normalise by max absolute value
     scale = maximum(abs, integrals)

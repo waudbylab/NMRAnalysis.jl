@@ -607,7 +607,16 @@ function pickregion(traces::AbstractVector{Trace}; peakppm=nothing, noiseppm=not
 
     t1 = first(traces)
     peakppm = isnothing(peakppm) ? t1.δ[argmax(abs.(t1.y))] : peakppm
-    noiseppm = isnothing(noiseppm) ? t1.δ[max(1, round(Int, 0.9 * length(t1.δ)))] : noiseppm
+    # the view is restricted to the range common to every trace (below), so the default
+    # noise position is placed 90% of the way along that range, in the direction in which
+    # the first trace's axis is stored
+    lo = maximum(minimum(t.δ) for t in traces)
+    hi = minimum(maximum(t.δ) for t in traces)
+    if isnothing(noiseppm)
+        frac = first(t1.δ) < last(t1.δ) ? 0.9 : 0.1
+        noiseppm = lo < hi ? lo + frac * (hi - lo) :
+                   t1.δ[max(1, round(Int, 0.9 * length(t1.δ)))]
+    end
 
     pk = Observable(Float64(peakppm))
     nz = Observable(Float64(noiseppm))
@@ -645,8 +654,6 @@ function pickregion(traces::AbstractVector{Trace}; peakppm=nothing, noiseppm=not
     # restrict the view to the width common to every input trace, rather than the union -
     # with several experiments of differing sweep width, the wider ones would otherwise
     # pad the view with a region where some inputs have no data at all
-    lo = maximum(minimum(t.δ) for t in traces)
-    hi = minimum(maximum(t.δ) for t in traces)
     # `xlims!(ax, a, b)` sets `ax.xreversed[] = a > b`, so the larger value has to come
     # first here too, to keep this axis's chemical-shift convention.
     lo < hi && xlims!(ax, hi, lo)

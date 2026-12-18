@@ -70,15 +70,13 @@ function integrate!(expt::R1rhoOnResExperiment, peakppm, noiseppm, ppmwidth)
     spec = expt.spec
 
     # integrate noise region
-    noiseselector = (noiseppm - ppmwidth / 2) .. (noiseppm + ppmwidth / 2)
-    n = sum(spec[noiseselector, :, :]; dims=F1Dim)
+    n = regionsum(spec, noiseppm, ppmwidth)
 
-    noise = vec(data(n))
+    noise = vec(n)
     noise = std(noise)
 
     # integrate signal region
-    signalselector = (peakppm - ppmwidth / 2) .. (peakppm + ppmwidth / 2)
-    integrals = sum(spec[signalselector, :, :]; dims=F1Dim)
+    integrals = regionsum(spec, peakppm, ppmwidth)
 
     # normalise by max absolute value
     scale = maximum(abs, integrals)
@@ -93,7 +91,7 @@ function integrate!(expt::R1rhoOnResExperiment, peakppm, noiseppm, ppmwidth)
     p0 = [1.0, 20.0]
 
     for i in 1:length(expt.νSL)
-        y = vec(data(integrals[1, i, :]))
+        y = vec(integrals[1, i, :])
         expt.rawintensities[:, i] .= y
         fitres = curve_fit(expdecay, expt.TSL, y, p0)
         R = coef(fitres)[2] ± stderrors(fitres)[2]
