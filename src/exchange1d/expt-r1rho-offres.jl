@@ -102,7 +102,7 @@ function integrate!(expt::R1rhoOffResExperiment, peakppm, noiseppm, ppmwidth)
         y = vec(integrals[1, i, :])
         expt.rawintensities[:, i] .= y
         fitres = curve_fit(expdecay, expt.TSL, y, p0)
-        R = coef(fitres)[2] ± stderrors(fitres)[2]
+        R = coef(fitres)[2] ± rateerror(fitres, noise)
         expt.observed_intensities[i] = R
     end
 end
@@ -175,6 +175,6 @@ function plotresult!(gl, expt::R1rhoOffResExperiment, fitresult; axiskw=(;))
     residualbands!(ax2)
     vlines!(ax2, params_value.spin.delta; color=palettecolor(3), linestyle=:dash)
     scatter!(ax2, x, wres; color=palettecolor(1), markersize=6)
-    ylims!(ax2, -maximum(abs, wres) * 1.2, maximum(abs, wres) * 1.2)
+    residuallimits!(ax2, wres)
     return ax1, ax2
 end

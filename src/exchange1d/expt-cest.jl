@@ -184,6 +184,6 @@ function plotresult!(gl, expt::CESTExperiment, fitresult; axiskw=(;))
     residualbands!(ax2)
     vlines!(ax2, params_value.spin.delta; color=palettecolor(3), linestyle=:dash)
     scatter!(ax2, x[sortidx], wres[sortidx]; color=palettecolor(1), markersize=6)
-    ylims!(ax2, -maximum(abs, wres) * 1.2, maximum(abs, wres) * 1.2)
+    residuallimits!(ax2, wres)
     return ax1, ax2
 end

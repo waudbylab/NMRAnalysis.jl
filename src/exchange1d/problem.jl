@@ -101,6 +101,10 @@ directly and is what the joint fit minimises.
 """
 function ratewres(expt::Union{R1rhoOnResExperiment,R1rhoOffResExperiment})
     yobs = expt.observed_intensities
+    nbad(x) = count(!isfinite, x)
+    nbad(Measurements.value.(yobs)) + nbad(Measurements.uncertainty.(yobs)) +
+    nbad(expt.predicted_intensities) > 0 &&
+        @warn "R₁ρ rates with non-finite values" observed = nbad(Measurements.value.(yobs)) uncertainty = nbad(Measurements.uncertainty.(yobs)) predicted = nbad(expt.predicted_intensities) maxlog = 5
     return (Measurements.value.(yobs) .- expt.predicted_intensities) ./
            Measurements.uncertainty.(yobs)
 end
@@ -276,4 +280,34 @@ function fit(prob::ExchangeProblem, params0::ComponentArray; fixed::Set{Int}=Set
     return FitResult(pfit_uncertain, pfit, ComponentArray(copy(p0), ax),
                      chi2, chi2 / dof, covar, cor,
                      n_obs, n_params, dof, copy(fixed), atbound, copy(freeidx), prob)
+end
+
+"""
+    residuallimits!(ax, wres)
+
+Set `ax` symmetric about zero to cover the finite weighted residuals. Non-finite ones (from
+a zero or undefined uncertainty, or a failed simulation) are left off the axis, which
+Makie would otherwise refuse to draw.
+"""
+function residuallimits!(ax, wres)
+    all(isfinite, wres) || @warn "$(count(!isfinite, wres)) of $(length(wres)) weighted " *
+                                 "residuals are not finite and are not plotted" maxlog=5
+    finite = filter(isfinite, wres)
+    m = isempty(finite) ? 1.0 : max(maximum(abs, finite), eps())
+    return ylims!(ax, -1.2m, 1.2m)
+end
+
+"""
+    rateerror(fit, noise)
+
+Standard error of the rate `R` of an `a exp(-R t)` fit. This is the usual one from the
+scatter of the residuals; where that is undefined, as for a decay of only two spin-lock
+durations (no degrees of freedom), it is `σ √[(JᵀJ)⁻¹]₂₂` from the measured `noise` σ of the
+integrals instead.
+"""
+function rateerror(fit, noise)
+    err = stderrors(fit)[2]
+    isfinite(err) && return err
+    J = fit.jacobian
+    return noise * sqrt(inv(J' * J)[2, 2])
 end
